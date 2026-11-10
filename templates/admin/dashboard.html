@@ -1,0 +1,59 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Admin Dashboard</h2>
+<p>Welcome, {{ session.get("name") }}</p>
+
+<div class="row mt-4">
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Courses</h5>
+            <h3>{{ courses }}</h3>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Examinations</h5>
+            <h3>{{ exams }}</h3>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Examiners</h5>
+            <h3>{{ examiners }}</h3>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Students</h5>
+            <h3>{{ students }}</h3>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Examination Slots</h5>
+            <h3>{{ slots }}</h3>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h5>Bookings</h5>
+            <h3>{{ bookings }}</h3>
+        </div>
+    </div>
+
+</div>
+
+<a href="{{ url_for('manage_examiners') }}" class="btn btn-primary">
+    Manage Examiners
+</a>
+
+{% endblock %}
