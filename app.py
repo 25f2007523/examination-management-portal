@@ -239,6 +239,207 @@ def update_course(id, action):
 
 
 
+# View examinations and create new ones
+@app.route("/admin/exams", methods=["GET", "POST"])
+def manage_exams():
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    if request.method == "POST":
+        course_id = request.form["course_id"]
+        name = request.form["name"]
+        exam_type = request.form["exam_type"]
+        duration = int(request.form["duration"])
+        max_marks = int(request.form["max_marks"])
+        slot_start = request.form["slot_start"]
+        slot_end = request.form["slot_end"]
+        booking_start = request.form["booking_start"]
+        booking_end = request.form["booking_end"]
+
+        if (slot_start > slot_end or booking_start > booking_end
+                or duration <= 0 or max_marks <= 0):
+            flash("Please enter valid dates, duration and marks")
+        else:
+            db.execute("""
+                INSERT INTO exams
+                (course_id, name, exam_type, duration, max_marks,
+                 slot_start, slot_end, booking_start, booking_end)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (course_id, name, exam_type, duration, max_marks,
+                  slot_start, slot_end, booking_start, booking_end))
+            db.commit()
+            flash("Examination added successfully")
+
+        db.close()
+        return redirect(url_for("manage_exams"))
+
+    courses = db.execute("SELECT * FROM courses").fetchall()
+
+    exams = db.execute("""
+        SELECT exams.*, courses.name AS course_name
+        FROM exams
+        JOIN courses ON exams.course_id = courses.id
+        ORDER BY exams.id DESC
+    """).fetchall()
+
+    db.close()
+
+    return render_template(
+        "admin/exams.html", courses=courses, exams=exams
+    )
+
+
+# Edit or delete an examination
+@app.route("/admin/exams/<int:id>/<action>", methods=["POST"])
+def update_exam(id, action):
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    if action == "edit":
+        name = request.form["name"]
+        exam_type = request.form["exam_type"]
+        duration = int(request.form["duration"])
+        max_marks = int(request.form["max_marks"])
+        slot_start = request.form["slot_start"]
+        slot_end = request.form["slot_end"]
+        booking_start = request.form["booking_start"]
+        booking_end = request.form["booking_end"]
+
+        if (slot_start > slot_end or booking_start > booking_end
+                or duration <= 0 or max_marks <= 0):
+            flash("Please enter valid examination details")
+        else:
+            db.execute("""
+                UPDATE exams
+                SET name=?, exam_type=?, duration=?, max_marks=?,
+                    slot_start=?, slot_end=?,
+                    booking_start=?, booking_end=?
+                WHERE id=?
+            """, (name, exam_type, duration, max_marks,
+                  slot_start, slot_end, booking_start, booking_end, id))
+            db.commit()
+            flash("Examination updated successfully")
+
+    elif action == "delete":
+        try:
+            db.execute("DELETE FROM exams WHERE id=?", (id,))
+            db.commit()
+            flash("Examination deleted successfully")
+        except sqlite3.IntegrityError:
+            flash("Cannot delete an examination with related records")
+
+    db.close()
+    return redirect(url_for("manage_exams"))
+
+
+
+
+# View and add rubrics for an examination
+@app.route("/admin/exams/<int:exam_id>/rubrics", methods=["GET", "POST"])
+def manage_rubrics(exam_id):
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    exam = db.execute(
+        "SELECT * FROM exams WHERE id = ?", (exam_id,)
+    ).fetchone()
+
+    if exam is None:
+        db.close()
+        flash("Examination not found")
+        return redirect(url_for("manage_exams"))
+
+    if request.method == "POST":
+        criterion = request.form["criterion"].strip()
+        max_marks = int(request.form["max_marks"])
+        weightage = float(request.form["weightage"])
+        description = request.form.get("description", "").strip()
+
+        if not criterion or max_marks <= 0 or weightage < 0 or weightage > 100:
+            flash("Please enter valid rubric details")
+        else:
+            db.execute("""
+                INSERT INTO rubrics
+                (exam_id, criterion, max_marks, weightage, description)
+                VALUES (?, ?, ?, ?, ?)
+            """, (exam_id, criterion, max_marks, weightage, description))
+            db.commit()
+            flash("Rubric added successfully")
+
+        db.close()
+        return redirect(url_for("manage_rubrics", exam_id=exam_id))
+
+    rubrics = db.execute(
+        "SELECT * FROM rubrics WHERE exam_id = ?", (exam_id,)
+    ).fetchall()
+
+    db.close()
+
+    return render_template(
+        "admin/rubrics.html", exam=exam, rubrics=rubrics
+    )
+
+
+# Edit or delete an examination rubric
+@app.route("/admin/rubrics/<int:id>/<action>", methods=["POST"])
+def update_rubric(id, action):
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    rubric = db.execute(
+        "SELECT * FROM rubrics WHERE id = ?", (id,)
+    ).fetchone()
+
+    if rubric is None:
+        db.close()
+        flash("Rubric not found")
+        return redirect(url_for("manage_exams"))
+
+    exam_id = rubric["exam_id"]
+
+    if action == "edit":
+        criterion = request.form["criterion"].strip()
+        max_marks = int(request.form["max_marks"])
+        weightage = float(request.form["weightage"])
+        description = request.form.get("description", "").strip()
+
+        if not criterion or max_marks <= 0 or weightage < 0 or weightage > 100:
+            flash("Please enter valid rubric details")
+        else:
+            db.execute("""
+                UPDATE rubrics
+                SET criterion = ?, max_marks = ?,
+                    weightage = ?, description = ?
+                WHERE id = ?
+            """, (criterion, max_marks, weightage, description, id))
+            db.commit()
+            flash("Rubric updated successfully")
+
+    elif action == "delete":
+        try:
+            db.execute("DELETE FROM rubrics WHERE id = ?", (id,))
+            db.commit()
+            flash("Rubric deleted successfully")
+        except sqlite3.IntegrityError:
+            flash("Cannot delete a rubric that has evaluations")
+
+    else:
+        flash("Invalid action")
+
+    db.close()
+
+    return redirect(url_for("manage_rubrics", exam_id=exam_id))
+
+
+
 
 @app.route("/student/dashboard")
 def student_dashboard():

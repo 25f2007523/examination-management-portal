@@ -1,0 +1,169 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Manage Examinations</h2>
+
+<h4 class="mt-4">Add Examination</h4>
+
+<form method="POST" class="mt-3">
+
+    <div class="mb-3">
+        <label>Course</label>
+        <select name="course_id" class="form-select" required>
+            {% for course in courses %}
+            <option value="{{ course.id }}">
+                {{ course.code }} - {{ course.name }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label>Examination Name</label>
+        <input type="text" name="name" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Examination Type</label>
+        <select name="exam_type" class="form-select">
+            <option value="Viva">Viva</option>
+            <option value="Practical">Practical</option>
+            <option value="Project Demo">Project Demo</option>
+            <option value="Assessment">Assessment</option>
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label>Duration (minutes)</label>
+        <input type="number" name="duration" min="1"
+               class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Maximum Marks</label>
+        <input type="number" name="max_marks" min="1"
+               class="form-control" required>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label>Slot Creation Start Date</label>
+            <input type="date" name="slot_start" class="form-control" required>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label>Slot Creation End Date</label>
+            <input type="date" name="slot_end" class="form-control" required>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label>Booking Start Date</label>
+            <input type="date" name="booking_start" class="form-control" required>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label>Booking End Date</label>
+            <input type="date" name="booking_end" class="form-control" required>
+        </div>
+    </div>
+
+    <button class="btn btn-primary">Add Examination</button>
+</form>
+
+<hr class="my-4">
+
+<h4>All Examinations</h4>
+
+<div class="table-responsive">
+<table class="table table-bordered mt-3">
+    <thead>
+        <tr>
+            <th>Course</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Duration</th>
+            <th>Marks</th>
+            <th>Slot Start</th>
+            <th>Slot End</th>
+            <th>Booking Start</th>
+            <th>Booking End</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for exam in exams %}
+        <tr>
+            <td>{{ exam.course_name }}</td>
+
+            <td>
+                <input form="edit{{ exam.id }}" name="name"
+                       value="{{ exam.name }}" class="form-control" required>
+            </td>
+            <td>
+                <select form="edit{{ exam.id }}" name="exam_type" class="form-select">
+                    {% for type in ["Viva", "Practical", "Project Demo", "Assessment"] %}
+                    <option value="{{ type }}"
+                        {% if exam.exam_type == type %}selected{% endif %}>
+                        {{ type }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="number" name="duration"
+                       value="{{ exam.duration }}" min="1"
+                       class="form-control" required>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="number" name="max_marks"
+                       value="{{ exam.max_marks }}" min="1"
+                       class="form-control" required>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="date" name="slot_start"
+                       value="{{ exam.slot_start }}" class="form-control" required>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="date" name="slot_end"
+                       value="{{ exam.slot_end }}" class="form-control" required>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="date" name="booking_start"
+                       value="{{ exam.booking_start }}" class="form-control" required>
+            </td>
+            <td>
+                <input form="edit{{ exam.id }}" type="date" name="booking_end"
+                       value="{{ exam.booking_end }}" class="form-control" required>
+            </td>
+            <td>{{ exam.status }}</td>
+            <td>
+                <form id="edit{{ exam.id }}" method="POST"
+                      action="{{ url_for('update_exam', id=exam.id, action='edit') }}">
+                    <button class="btn btn-success btn-sm mb-2">Save</button>
+                </form>
+
+                <form method="POST"
+                      action="{{ url_for('update_exam', id=exam.id, action='delete') }}">
+                    <button class="btn btn-danger btn-sm">Delete</button>
+                </form>
+                <a href="{{ url_for('manage_rubrics', exam_id=exam.id) }}"
+                    class="btn btn-primary btn-sm mt-2">
+                    Manage Rubrics
+                </a>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="11">No examinations created yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+
+<a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary mt-3">
+    Back to Dashboard
+</a>
+
+{% endblock %}

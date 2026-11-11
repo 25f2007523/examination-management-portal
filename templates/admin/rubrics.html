@@ -1,0 +1,122 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Manage Rubrics</h2>
+
+<h5>Examination: {{ exam.name }}</h5>
+<p>Maximum Examination Marks: {{ exam.max_marks }}</p>
+
+<h4 class="mt-4">Add Rubric</h4>
+
+<form method="POST" class="mb-4">
+
+    <div class="mb-3">
+        <label>Criterion Name</label>
+        <input type="text" name="criterion"
+               class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Maximum Marks</label>
+        <input type="number" name="max_marks"
+               min="1" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Weightage (%)</label>
+        <input type="number" name="weightage"
+               min="0" max="100" step="0.01"
+               class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+        <label>Description</label>
+        <textarea name="description"
+                  class="form-control"></textarea>
+    </div>
+
+    <button class="btn btn-primary">Add Rubric</button>
+
+</form>
+
+<hr>
+
+<h4>Existing Rubrics</h4>
+
+<table class="table table-bordered mt-3">
+    <thead>
+        <tr>
+            <th>Criterion</th>
+            <th>Max Marks</th>
+            <th>Weightage (%)</th>
+            <th>Description</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for rubric in rubrics %}
+        <tr>
+            <td>
+                <input form="edit{{ rubric.id }}"
+                       name="criterion"
+                       value="{{ rubric.criterion }}"
+                       class="form-control" required>
+            </td>
+
+            <td>
+                <input form="edit{{ rubric.id }}"
+                       type="number" name="max_marks"
+                       min="1"
+                       value="{{ rubric.max_marks }}"
+                       class="form-control" required>
+            </td>
+
+            <td>
+                <input form="edit{{ rubric.id }}"
+                       type="number" name="weightage"
+                       min="0" max="100" step="0.01"
+                       value="{{ rubric.weightage }}"
+                       class="form-control" required>
+            </td>
+
+            <td>
+                <input form="edit{{ rubric.id }}"
+                       name="description"
+                       value="{{ rubric.description or '' }}"
+                       class="form-control">
+            </td>
+
+            <td>
+                <form id="edit{{ rubric.id }}" method="POST"
+                      action="{{ url_for('update_rubric', id=rubric.id, action='edit') }}">
+                    <button class="btn btn-success btn-sm mb-2">
+                        Save
+                    </button>
+                </form>
+
+                <form method="POST"
+                      action="{{ url_for('update_rubric', id=rubric.id, action='delete') }}">
+                    <button class="btn btn-danger btn-sm">
+                        Delete
+                    </button>
+                </form>
+            </td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="5">No rubrics added yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('manage_exams') }}"
+   class="btn btn-secondary mt-3">
+    Back to Examinations
+</a>
+
+{% endblock %}
