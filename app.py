@@ -167,6 +167,79 @@ def update_examiner(id, status):
 
 
 
+# View all courses and add new courses
+@app.route("/admin/courses", methods=["GET", "POST"])
+def manage_courses():
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    if request.method == "POST":
+        code = request.form["code"]
+        name = request.form["name"]
+        description = request.form["description"]
+
+        try:
+            db.execute(
+                "INSERT INTO courses (code, name, description) VALUES (?, ?, ?)",
+                (code, name, description)
+            )
+            db.commit()
+            flash("Course added successfully")
+        except sqlite3.IntegrityError:
+            flash("Course code already exists")
+
+        db.close()
+        return redirect(url_for("manage_courses"))
+
+    courses = db.execute("SELECT * FROM courses").fetchall()
+    db.close()
+
+    return render_template("admin/courses.html", courses=courses)
+
+
+# Edit or delete a course
+@app.route("/admin/courses/<int:id>/<action>", methods=["POST"])
+def update_course(id, action):
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    if action == "edit":
+        code = request.form["code"]
+        name = request.form["name"]
+        description = request.form["description"]
+
+        try:
+            db.execute(
+                """UPDATE courses SET code=?, name=?, description=?
+                   WHERE id=?""",
+                (code, name, description, id)
+            )
+            db.commit()
+            flash("Course updated successfully")
+        except sqlite3.IntegrityError:
+            flash("Course code already exists")
+
+    elif action == "delete":
+        try:
+            db.execute("DELETE FROM courses WHERE id=?", (id,))
+            db.commit()
+            flash("Course deleted successfully")
+        except sqlite3.IntegrityError:
+            flash("Cannot delete a course linked to an examination")
+
+    else:
+        flash("Invalid action")
+
+    db.close()
+    return redirect(url_for("manage_courses"))
+
+
+
+
 @app.route("/student/dashboard")
 def student_dashboard():
     if session.get("role") != "student":
