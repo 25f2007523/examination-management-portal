@@ -1,0 +1,46 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Available Examinations</h2>
+
+<table class="table table-bordered">
+
+    <thead>
+        <tr>
+            <th>Course</th>
+            <th>Examination</th>
+            <th>Type</th>
+            <th>Duration</th>
+            <th>Booking Deadline</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for exam in exams %}
+        <tr>
+            <td>{{ exam.course_name }}</td>
+            <td>{{ exam.name }}</td>
+            <td>{{ exam.exam_type }}</td>
+            <td>{{ exam.duration }} minutes</td>
+            <td>{{ exam.booking_end }}</td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="5">
+                No examinations available for booking.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+
+</table>
+
+<a href="{{ url_for('student_dashboard') }}"
+   class="btn btn-secondary">
+    Back to Dashboard
+</a>
+
+{% endblock %}

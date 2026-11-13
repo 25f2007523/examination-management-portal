@@ -1,0 +1,145 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Manage Slots - {{ exam.name }}</h2>
+
+<p>
+    Slot creation period:
+    {{ exam.slot_start }} to {{ exam.slot_end }}
+</p>
+
+{% if exam.slot_start <= today < exam.booking_start
+      and today <= exam.slot_end %}
+
+<h4>Create Slot</h4>
+
+<form method="POST">
+
+    <label>Slot Date</label>
+    <input type="date" name="slot_date" required>
+
+    <label>Start Time</label>
+    <input type="time" name="start_time" required>
+
+    <label>End Time</label>
+    <input type="time" name="end_time" required>
+
+    <label>Capacity</label>
+    <input type="number" name="capacity"
+           min="1" required>
+
+    <button type="submit" class="btn btn-success">
+        Create Slot
+    </button>
+
+</form>
+
+{% else %}
+<p>Slot creation is currently closed.</p>
+{% endif %}
+
+<hr>
+
+<h4>My Slots</h4>
+
+<table class="table table-bordered">
+
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Capacity</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for slot in slots %}
+
+        <tr>
+            <td>
+                <input type="date"
+                       name="slot_date"
+                       value="{{ slot.slot_date }}"
+                       form="edit-{{ slot.id }}"
+                       required>
+            </td>
+
+            <td>
+                <input type="time"
+                       name="start_time"
+                       value="{{ slot.start_time }}"
+                       form="edit-{{ slot.id }}"
+                       required>
+            </td>
+
+            <td>
+                <input type="time"
+                       name="end_time"
+                       value="{{ slot.end_time }}"
+                       form="edit-{{ slot.id }}"
+                       required>
+            </td>
+
+            <td>
+                <input type="number"
+                       name="capacity"
+                       value="{{ slot.capacity }}"
+                       form="edit-{{ slot.id }}"
+                       min="1" required>
+            </td>
+
+            <td>
+                {% if exam.slot_start <= today < exam.booking_start
+                      and today <= exam.slot_end %}
+
+                <form id="edit-{{ slot.id }}"
+                      method="POST"
+                      action="{{ url_for('update_examiner_slot',
+                                       slot_id=slot.id,
+                                       action='edit') }}">
+                </form>
+
+                <button type="submit"
+                        form="edit-{{ slot.id }}"
+                        class="btn btn-primary btn-sm">
+                    Save
+                </button>
+
+                <form method="POST"
+                      action="{{ url_for('update_examiner_slot',
+                                       slot_id=slot.id,
+                                       action='delete') }}"
+                      style="display:inline;">
+
+                    <button type="submit"
+                            class="btn btn-danger btn-sm">
+                        Delete
+                    </button>
+
+                </form>
+
+                {% else %}
+                    Locked
+                {% endif %}
+            </td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="5">No slots created yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+
+</table>
+
+<a href="{{ url_for('examiner_exams') }}"
+   class="btn btn-secondary">
+    Back to Examinations
+</a>
+
+{% endblock %}

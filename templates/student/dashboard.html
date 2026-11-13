@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Student Dashboard</h2>
+
+<p>Welcome, {{ session.get("name") }}</p>
+
+<a href="{{ url_for('student_exams') }}"
+   class="btn btn-primary">
+    View Available Examinations
+</a>
+
+{% endblock %}

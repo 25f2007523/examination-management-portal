@@ -1,0 +1,70 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Assign Examiners</h2>
+
+<h5 class="mt-3">Examination: {{ exam.name }}</h5>
+
+<h4 class="mt-4">Add Examiner</h4>
+
+<form method="POST" class="mb-4">
+    <div class="mb-3">
+        <label>Select Examiner</label>
+
+        <select name="examiner_id" class="form-select" required>
+            <option value="">-- Select Examiner --</option>
+
+            {% for examiner in examiners %}
+            <option value="{{ examiner.id }}">
+                {{ examiner.name }} - {{ examiner.email }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <button class="btn btn-primary">Assign Examiner</button>
+</form>
+
+<hr>
+
+<h4>Assigned Examiners</h4>
+
+<table class="table table-bordered mt-3">
+    <thead>
+        <tr>
+            <th>Examiner Name</th>
+            <th>Email</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for assignment in assignments %}
+        <tr>
+            <td>{{ assignment.name }}</td>
+            <td>{{ assignment.email }}</td>
+            <td>
+                <form method="POST"
+                      action="{{ url_for('remove_examiner_assignment', assignment_id=assignment.id) }}">
+                    <button class="btn btn-danger btn-sm">
+                        Remove
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="3">No examiners assigned yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('manage_exams') }}"
+   class="btn btn-secondary mt-3">
+    Back to Examinations
+</a>
+
+{% endblock %}

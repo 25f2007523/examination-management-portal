@@ -3,52 +3,36 @@
 
 {% block content %}
 
-<h2>Manage Examiners</h2>
+<div class="container mt-4">
 
-<table class="table table-bordered mt-4">
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Department</th>
-            <th>Status</th>
-            <th>Action</th>
-        </tr>
-    </thead>
+    <h2>Examiner Dashboard</h2>
 
-    <tbody>
-        {% for examiner in examiners %}
-        <tr>
-            <td>{{ examiner.id }}</td>
-            <td>{{ examiner.name }}</td>
-            <td>{{ examiner.email }}</td>
-            <td>{{ examiner.department }}</td>
-            <td>{{ examiner.status }}</td>
-            <td>
-                {% if examiner.status != "active" %}
-                <form method="POST"
-                      action="{{ url_for('update_examiner', id=examiner.id, status='active') }}">
-                    <button class="btn btn-success btn-sm">Approve</button>
-                </form>
-                {% else %}
-                <form method="POST"
-                      action="{{ url_for('update_examiner', id=examiner.id, status='inactive') }}">
-                    <button class="btn btn-danger btn-sm">Deactivate</button>
-                </form>
-                {% endif %}
-            </td>
-        </tr>
-        {% else %}
-        <tr>
-            <td colspan="6">No examiners registered yet.</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+    <p>Welcome, {{ session.get("name") }}</p>
 
-<a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
-    Back to Dashboard
-</a>
+    <hr>
+
+    <h4>Examiner Actions</h4>
+
+    <div class="row mt-4">
+
+        <div class="col-md-4 mb-3">
+            <div class="card p-3">
+                <h5>My Assigned Examinations</h5>
+
+                <p>
+                    View examinations assigned to you
+                    and manage examination slots.
+                </p>
+
+                <a href="{{ url_for('examiner_exams') }}"
+                   class="btn btn-primary">
+                    View Examinations
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+</div>
 
 {% endblock %}

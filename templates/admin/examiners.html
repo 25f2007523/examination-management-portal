@@ -1,0 +1,59 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Manage Examiners</h2>
+
+<table class="table table-bordered mt-4">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for examiner in examiners %}
+        <tr>
+            <td>{{ examiner.name }}</td>
+            <td>{{ examiner.email }}</td>
+            <td>{{ examiner.department or '-' }}</td>
+            <td>{{ examiner.status }}</td>
+
+            <td>
+                {% if examiner.status != 'active' %}
+                <form method="POST"
+                      action="{{ url_for('update_examiner_status', id=examiner.id, status='active') }}">
+                    <button class="btn btn-success btn-sm">
+                        Approve
+                    </button>
+                </form>
+                {% else %}
+                <form method="POST"
+                      action="{{ url_for('update_examiner_status', id=examiner.id, status='inactive') }}">
+                    <button class="btn btn-danger btn-sm">
+                        Deactivate
+                    </button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="5">No examiners registered yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('admin_dashboard') }}"
+   class="btn btn-secondary mt-3">
+    Back to Dashboard
+</a>
+
+{% endblock %}

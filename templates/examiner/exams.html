@@ -1,0 +1,46 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>My Assigned Examinations</h2>
+
+<table class="table table-bordered mt-4">
+    <thead>
+        <tr>
+            <th>Examination</th>
+            <th>Course</th>
+            <th>Type</th>
+            <th>Slot Creation Period</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for exam in exams %}
+        <tr>
+            <td>{{ exam.name }}</td>
+            <td>{{ exam.course_name }}</td>
+            <td>{{ exam.exam_type }}</td>
+            <td>{{ exam.slot_start }} to {{ exam.slot_end }}</td>
+            <td>
+                <a href="{{ url_for('examiner_slots', exam_id=exam.id) }}"
+                   class="btn btn-primary btn-sm">
+                    Manage Slots
+                </a>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5">No examinations assigned yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('examiner_dashboard') }}"
+   class="btn btn-secondary">
+    Back to Dashboard
+</a>
+
+{% endblock %}
