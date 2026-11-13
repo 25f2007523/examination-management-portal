@@ -5,14 +5,14 @@
 
 <h2>My Assigned Examinations</h2>
 
-<table class="table table-bordered mt-4">
+<table class="table table-bordered">
     <thead>
         <tr>
             <th>Examination</th>
             <th>Course</th>
             <th>Type</th>
             <th>Slot Creation Period</th>
-            <th>Action</th>
+            <th>Actions</th>
         </tr>
     </thead>
 
@@ -23,13 +23,20 @@
             <td>{{ exam.course_name }}</td>
             <td>{{ exam.exam_type }}</td>
             <td>{{ exam.slot_start }} to {{ exam.slot_end }}</td>
+
             <td>
                 <a href="{{ url_for('examiner_slots', exam_id=exam.id) }}"
                    class="btn btn-primary btn-sm">
                     Manage Slots
                 </a>
+
+                <a href="{{ url_for('examiner_students', exam_id=exam.id) }}"
+                   class="btn btn-success btn-sm">
+                    View Students
+                </a>
             </td>
         </tr>
+
         {% else %}
         <tr>
             <td colspan="5">No examinations assigned yet.</td>

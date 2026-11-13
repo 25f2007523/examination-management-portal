@@ -1,0 +1,53 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Booked Students - {{ exam.name }}</h2>
+
+<table class="table table-bordered mt-3">
+    <thead>
+        <tr>
+            <th>Student Name</th>
+            <th>Email</th>
+            <th>Slot Date</th>
+            <th>Start Time</th>
+            <th>End Time</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for student in students %}
+        <tr>
+            <td>{{ student.student_name }}</td>
+            <td>{{ student.email }}</td>
+            <td>{{ student.slot_date }}</td>
+            <td>{{ student.start_time }}</td>
+            <td>{{ student.end_time }}</td>
+            <td>
+                <a href="{{ url_for('evaluate_student',
+                                    booking_id=student.booking_id) }}"
+                   class="btn btn-success btn-sm">
+                    Evaluate
+                </a>
+            </td>
+
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="6">
+                No students booked for this examination.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('examiner_exams') }}"
+   class="btn btn-secondary">
+    Back to Examinations
+</a>
+
+{% endblock %}

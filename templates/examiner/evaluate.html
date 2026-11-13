@@ -1,0 +1,72 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Evaluate Student</h2>
+
+<p>Examination: {{ booking.exam_name }}</p>
+<p>Student: {{ booking.student_name }}</p>
+
+{% if rubrics %}
+
+<form method="POST">
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Criterion</th>
+                <th>Maximum Marks</th>
+                <th>Marks Awarded</th>
+                <th>Remarks</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for rubric in rubrics %}
+            {% set saved = existing_marks.get(rubric.id) %}
+
+            <tr>
+                <td>{{ rubric.criterion }}</td>
+                <td>{{ rubric.max_marks }}</td>
+
+                <td>
+                    <input type="number"
+                           name="marks_{{ rubric.id }}"
+                           min="0"
+                           max="{{ rubric.max_marks }}"
+                           step="0.01"
+                           value="{{ saved.marks if saved else '' }}"
+                           required>
+                </td>
+
+                <td>
+                    <input type="text"
+                           name="remarks_{{ rubric.id }}"
+                           value="{{ saved.remarks if saved else '' }}">
+                </td>
+            </tr>
+
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <button type="submit" class="btn btn-success">
+        Save Evaluation
+    </button>
+
+</form>
+
+{% else %}
+
+<p>No rubrics have been configured for this examination.</p>
+
+{% endif %}
+
+<a href="{{ url_for('examiner_students',
+                    exam_id=booking.exam_id) }}"
+   class="btn btn-secondary mt-3">
+    Back to Students
+</a>
+
+{% endblock %}

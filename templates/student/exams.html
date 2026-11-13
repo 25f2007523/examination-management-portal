@@ -14,6 +14,7 @@
             <th>Type</th>
             <th>Duration</th>
             <th>Booking Deadline</th>
+            <th>Action</th>
         </tr>
     </thead>
 
@@ -25,11 +26,19 @@
             <td>{{ exam.exam_type }}</td>
             <td>{{ exam.duration }} minutes</td>
             <td>{{ exam.booking_end }}</td>
+            <td>
+                <a href="{{ url_for('student_slots',
+                                    exam_id=exam.id) }}"
+                   class="btn btn-primary btn-sm">
+                    View Slots
+                </a>
+            </td>
+
         </tr>
 
         {% else %}
         <tr>
-            <td colspan="5">
+            <td colspan="6">
                 No examinations available for booking.
             </td>
         </tr>
