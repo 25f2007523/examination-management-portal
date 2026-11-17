@@ -1,0 +1,87 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Manage Bookings</h2>
+
+
+<form method="GET" class="mb-3">
+    <input type="text"
+           name="search"
+           placeholder="Search bookings"
+           value="{{ search }}">
+
+    <button type="submit" class="btn btn-primary btn-sm">
+        Search
+    </button>
+
+    <a href="{{ url_for('admin_bookings') }}"
+       class="btn btn-secondary btn-sm">
+        Clear
+    </a>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Examination</th>
+                <th>Course</th>
+                <th>Slot Date</th>
+                <th>Time</th>
+                <th>Examiner</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for booking in bookings %}
+            <tr>
+                <td>{{ booking.student_name }}</td>
+                <td>{{ booking.exam_name }}</td>
+                <td>{{ booking.course_name }}</td>
+                <td>{{ booking.slot_date }}</td>
+                <td>
+                    {{ booking.start_time }} -
+                    {{ booking.end_time }}
+                </td>
+                <td>{{ booking.examiner_name }}</td>
+                <td>{{ booking.status }}</td>
+
+                <td>
+                    {% if booking.status == 'Booked' %}
+
+                    <a href="{{ url_for('reschedule_booking',
+                                        booking_id=booking.id) }}"
+                       class="btn btn-primary btn-sm mb-1">
+                        Reschedule
+                    </a>
+
+                    <a href="{{ url_for('change_slot_examiner',
+                                        slot_id=booking.slot_id) }}"
+                       class="btn btn-warning btn-sm mb-1">
+                        Change Examiner
+                    </a>
+
+                    {% endif %}
+                </td>
+            </tr>
+
+            {% else %}
+            <tr>
+                <td colspan="8">No bookings found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<a href="{{ url_for('admin_dashboard') }}"
+   class="btn btn-secondary">
+    Back to Dashboard
+</a>
+
+{% endblock %}

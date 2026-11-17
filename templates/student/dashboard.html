@@ -7,6 +7,11 @@
 
 <p>Welcome, {{ session.get("name") }}</p>
 
+<a href="{{ url_for('student_profile') }}"
+   class="btn btn-primary">
+    My Profile
+</a>
+
 <a href="{{ url_for('student_exams') }}"
    class="btn btn-primary">
     View Available Examinations
@@ -16,5 +21,12 @@
    class="btn btn-primary">
     My Bookings
 </a>
+
+
+<a href="{{ url_for('student_results') }}"
+   class="btn btn-success">
+    My Results
+</a>
+
 
 {% endblock %}

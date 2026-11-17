@@ -1,0 +1,37 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Reschedule Booking</h2>
+
+<form method="POST">
+
+    <label>Select New Slot</label>
+
+    <select name="slot_id" class="form-select" required>
+        <option value="">Select Slot</option>
+
+        {% for slot in slots %}
+            {% if slot.booked_count < slot.capacity %}
+            <option value="{{ slot.id }}">
+                {{ slot.slot_date }}
+                ({{ slot.start_time }} - {{ slot.end_time }})
+                - {{ slot.examiner_name }}
+            </option>
+            {% endif %}
+        {% endfor %}
+    </select>
+
+    <button type="submit" class="btn btn-success mt-3">
+        Reschedule
+    </button>
+
+</form>
+
+<a href="{{ url_for('admin_bookings') }}"
+   class="btn btn-secondary mt-3">
+    Back to Bookings
+</a>
+
+{% endblock %}

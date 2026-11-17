@@ -1,0 +1,37 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Result - {{ booking.exam_name }}</h2>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Criterion</th>
+            <th>Maximum Marks</th>
+            <th>Weightage (%)</th>
+            <th>Marks Obtained</th>
+            <th>Remarks</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for item in feedback %}
+        <tr>
+            <td>{{ item.criterion }}</td>
+            <td>{{ item.max_marks }}</td>
+            <td>{{ item.weightage }}%</td>
+            <td>{{ item.marks }}</td>
+            <td>{{ item.remarks }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('student_results') }}"
+   class="btn btn-secondary">
+    Back to Results
+</a>
+
+{% endblock %}

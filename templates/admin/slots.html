@@ -1,0 +1,61 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>All Examination Slots</h2>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Examination</th>
+            <th>Subject</th>
+            <th>Examiner</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Capacity</th>
+            <th>Booked</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for slot in slots %}
+        <tr>
+            <td>{{ slot.exam_name }}</td>
+            <td>{{ slot.subject_name }}</td>
+            <td>{{ slot.examiner_name }}</td>
+            <td>{{ slot.slot_date }}</td>
+            <td>
+                {{ slot.start_time }} -
+                {{ slot.end_time }}
+            </td>
+            <td>{{ slot.capacity }}</td>
+            <td>{{ slot.booked_count }}</td>
+            <td>
+                {% if slot.status == 'Cancelled' %}
+                    Cancelled
+                {% elif slot.status == 'Completed' %}
+                    Completed
+                {% elif slot.booked_count >= slot.capacity %}
+                    Full
+                {% else %}
+                    Available
+                {% endif %}
+            </td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="8">No slots created yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<a href="{{ url_for('admin_dashboard') }}"
+   class="btn btn-secondary">
+    Back to Dashboard
+</a>
+
+{% endblock %}

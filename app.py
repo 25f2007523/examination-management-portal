@@ -128,6 +128,36 @@ def admin_dashboard():
 
 
 
+@app.route("/admin/students")
+def manage_students():
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    search = request.args.get("q", "").strip()
+    db = get_db()
+
+    students = db.execute("""
+        SELECT u.id, u.name, u.email, u.department,
+               u.status, COUNT(b.id) AS booking_count
+        FROM users u
+        LEFT JOIN bookings b ON b.student_id = u.id
+        WHERE u.role = 'student'
+          AND (? = '' OR u.name LIKE ?
+               OR CAST(u.id AS TEXT) LIKE ?
+               OR u.email LIKE ?)
+        GROUP BY u.id, u.name, u.email,
+                 u.department, u.status
+        ORDER BY u.id DESC
+    """, (search, f"%{search}%",
+          f"%{search}%", f"%{search}%")).fetchall()
+
+    db.close()
+    return render_template(
+        "admin/students.html",
+        students=students,
+        search=search
+    )
+
 
 # View all registered examiners
 @app.route("/admin/examiners")
@@ -559,7 +589,9 @@ def remove_examiner_assignment(assignment_id):
 
 
 
-@app.route("/admin/exams/<int:exam_id>/publish", methods=["POST"])
+
+@app.route("/admin/exams/<int:exam_id>/publish",
+           methods=["POST"])
 def publish_exam(exam_id):
 
     if session.get("role") != "admin":
@@ -573,25 +605,37 @@ def publish_exam(exam_id):
     ).fetchone()
 
     if not exam:
-        db.close()
         flash("Examination not found")
-        return redirect(url_for("manage_exams"))
 
-    if exam["status"] != "Draft":
-        db.close()
-        flash("Examination is already published")
-        return redirect(url_for("manage_exams"))
+    else:
+        action = request.form.get("action")
+        current = exam["status"]
 
-    db.execute(
-        "UPDATE exams SET status = 'Published' WHERE id = ?",
-        (exam_id,)
-    )
+        if action == "slots" and current == "Draft":
+            new_status = "Slot Creation"
 
-    db.commit()
+        elif action == "booking" and current in (
+            "Slot Creation", "Published"
+        ):
+            new_status = "Booking Open"
+
+        elif action == "close" and current == "Booking Open":
+            new_status = "Closed"
+
+        else:
+            new_status = None
+
+        if new_status:
+            db.execute(
+                "UPDATE exams SET status = ? WHERE id = ?",
+                (new_status, exam_id)
+            )
+            db.commit()
+            flash("Examination status updated to " + new_status)
+        else:
+            flash("Invalid examination status change")
+
     db.close()
-
-    flash("Examination published successfully")
-
     return redirect(url_for("manage_exams"))
 
 
@@ -612,6 +656,12 @@ def publish_results(exam_id):
     if not exam:
         db.close()
         flash("Examination not found")
+        return redirect(url_for("manage_exams"))
+
+
+    if exam["status"] != "Closed":
+        db.close()
+        flash("Close booking before publishing results")
         return redirect(url_for("manage_exams"))
 
     if exam["results_published"]:
@@ -674,6 +724,260 @@ def publish_results(exam_id):
     return redirect(url_for("manage_exams"))
 
 
+
+@app.route("/admin/bookings")
+def admin_bookings():
+
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    search = request.args.get("search", "").strip()
+
+    db = get_db()
+
+    bookings = db.execute("""
+        SELECT
+            bookings.id,
+            bookings.slot_id,
+            bookings.status,
+            users.name AS student_name,
+            users.email AS student_email,
+            exams.name AS exam_name,
+            courses.name AS course_name,
+            slots.slot_date,
+            slots.start_time,
+            slots.end_time,
+            examiner.name AS examiner_name
+        FROM bookings
+        JOIN users
+            ON bookings.student_id = users.id
+        JOIN slots
+            ON bookings.slot_id = slots.id
+        JOIN exams
+            ON slots.exam_id = exams.id
+        JOIN courses
+            ON exams.course_id = courses.id
+        JOIN users AS examiner
+            ON slots.examiner_id = examiner.id
+        WHERE users.name LIKE ?
+           OR exams.name LIKE ?
+           OR examiner.name LIKE ?
+           OR CAST(bookings.id AS TEXT) LIKE ?
+        ORDER BY slots.slot_date, slots.start_time
+    """, tuple(["%" + search + "%"] * 4)).fetchall()
+
+    db.close()
+
+    return render_template(
+        "admin/bookings.html",
+        bookings=bookings,
+        search=search
+    )
+
+
+
+@app.route("/admin/bookings/<int:booking_id>/reschedule",
+           methods=["GET", "POST"])
+def reschedule_booking(booking_id):
+
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    booking = db.execute("""
+        SELECT bookings.id, bookings.slot_id,
+               slots.exam_id, bookings.status
+        FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        WHERE bookings.id = ?
+    """, (booking_id,)).fetchone()
+
+    if not booking or booking["status"] != "Booked":
+        db.close()
+        flash("Active booking not found")
+        return redirect(url_for("admin_bookings"))
+
+    slots = db.execute("""
+        SELECT slots.id, slots.slot_date,
+               slots.start_time, slots.end_time,
+               users.name AS examiner_name,
+               slots.capacity,
+               (SELECT COUNT(*)
+                FROM bookings
+                WHERE bookings.slot_id = slots.id
+                  AND bookings.status = 'Booked') AS booked_count
+        FROM slots
+        JOIN users ON slots.examiner_id = users.id
+        WHERE slots.exam_id = ?
+          AND slots.status = 'Available'
+          AND slots.slot_date >= ?
+          AND slots.id != ?
+        ORDER BY slots.slot_date, slots.start_time
+    """, (booking["exam_id"], date.today().isoformat(),
+          booking["slot_id"])).fetchall()
+
+    if request.method == "POST":
+        new_slot_id = request.form.get("slot_id", type=int)
+
+        selected_slot = next(
+            (slot for slot in slots
+             if slot["id"] == new_slot_id
+             and slot["booked_count"] < slot["capacity"]),
+            None
+        )
+
+        if not selected_slot:
+            flash("Please select an available slot")
+        else:
+            db.execute("""
+                UPDATE bookings
+                SET slot_id = ?
+                WHERE id = ?
+            """, (new_slot_id, booking_id))
+
+            db.commit()
+            db.close()
+
+            flash("Booking rescheduled successfully")
+            return redirect(url_for("admin_bookings"))
+
+    db.close()
+
+    return render_template(
+        "admin/reschedule.html",
+        booking=booking,
+        slots=slots
+    )
+
+
+@app.route("/admin/slots/<int:slot_id>/change-examiner",
+           methods=["GET", "POST"])
+def change_slot_examiner(slot_id):
+
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    slot = db.execute("""
+        SELECT slots.*, exams.name AS exam_name
+        FROM slots
+        JOIN exams ON slots.exam_id = exams.id
+        WHERE slots.id = ?
+    """, (slot_id,)).fetchone()
+
+    if not slot:
+        db.close()
+        flash("Slot not found")
+        return redirect(url_for("admin_bookings"))
+
+    examiners = db.execute("""
+        SELECT users.id, users.name
+        FROM users
+        JOIN exam_assignments
+            ON users.id = exam_assignments.examiner_id
+        WHERE exam_assignments.exam_id = ?
+          AND users.role = 'examiner'
+          AND users.status = 'active'
+        ORDER BY users.name
+    """, (slot["exam_id"],)).fetchall()
+
+    if request.method == "POST":
+
+        examiner_id = request.form.get("examiner_id", type=int)
+
+        valid_examiner = any(
+            examiner["id"] == examiner_id
+            for examiner in examiners
+        )
+
+        if not valid_examiner:
+            flash("Please select a valid examiner")
+
+        elif examiner_id == slot["examiner_id"]:
+            flash("This examiner is already assigned to the slot")
+
+        else:
+            overlap = db.execute("""
+                SELECT id
+                FROM slots
+                WHERE examiner_id = ?
+                  AND slot_date = ?
+                  AND start_time < ?
+                  AND end_time > ?
+                  AND id != ?
+                  AND status != 'Cancelled'
+            """, (
+                examiner_id,
+                slot["slot_date"],
+                slot["end_time"],
+                slot["start_time"],
+                slot_id
+            )).fetchone()
+
+            if overlap:
+                flash("Examiner already has a slot at this time")
+
+            else:
+                db.execute("""
+                    UPDATE slots
+                    SET examiner_id = ?
+                    WHERE id = ?
+                """, (examiner_id, slot_id))
+
+                db.commit()
+                db.close()
+
+                flash("Examiner changed successfully")
+                return redirect(url_for("admin_bookings"))
+
+    db.close()
+
+    return render_template(
+        "admin/change_examiner.html",
+        slot=slot,
+        examiners=examiners
+    )
+
+
+@app.route("/admin/slots")
+def admin_slots():
+
+    if session.get("role") != "admin":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    slots = db.execute("""
+        SELECT
+        slots.id,
+        exams.name AS exam_name,
+        courses.name AS subject_name,
+        users.name AS examiner_name,
+        slots.slot_date,
+        slots.start_time,
+        slots.end_time,
+        slots.capacity,
+        slots.status,
+        COUNT(bookings.id) AS booked_count
+        FROM slots
+        JOIN exams ON slots.exam_id = exams.id
+        JOIN courses ON exams.course_id = courses.id
+        JOIN users ON slots.examiner_id = users.id
+        LEFT JOIN bookings
+            ON slots.id = bookings.slot_id
+            AND bookings.status = 'Booked'
+        GROUP BY slots.id
+        ORDER BY slots.slot_date, slots.start_time
+    """).fetchall()
+
+    db.close()
+
+    return render_template(
+        "admin/slots.html",
+        slots=slots
+    )
 
 
 # Examiner dashboard
@@ -752,7 +1056,10 @@ def examiner_slots(exam_id):
         capacity = int(request.form["capacity"])
 
         
-        if not (exam["slot_start"] <= today <= exam["slot_end"]):
+        if exam["status"] != "Slot Creation":
+            flash("Slot creation is not open")
+
+        elif not (exam["slot_start"] <= today <= exam["slot_end"]):
             flash("Slot creation is currently closed")
 
         elif today >= exam["booking_start"]:
@@ -830,8 +1137,10 @@ def examiner_slots(exam_id):
 
 
 # Examiner edits or deletes a slot
+
 @app.route("/examiner/slots/<int:slot_id>/<action>", methods=["POST"])
 def update_examiner_slot(slot_id, action):
+
     if session.get("role") != "examiner":
         return redirect(url_for("login"))
 
@@ -839,14 +1148,16 @@ def update_examiner_slot(slot_id, action):
 
     slot = db.execute("""
         SELECT slots.*, exams.booking_start,
-               exams.slot_start, exams.slot_end
+               exams.slot_start, exams.slot_end,
+               exams.status AS exam_status,
+               exams.duration
         FROM slots
         JOIN exams ON slots.exam_id = exams.id
         WHERE slots.id = ?
           AND slots.examiner_id = ?
     """, (slot_id, session["user_id"])).fetchone()
 
-    if slot is None:
+    if not slot:
         db.close()
         flash("Slot not found")
         return redirect(url_for("examiner_exams"))
@@ -854,13 +1165,17 @@ def update_examiner_slot(slot_id, action):
     exam_id = slot["exam_id"]
     today = date.today().isoformat()
 
-    if today >= slot["booking_start"]:
+    if slot["exam_status"] != "Slot Creation":
+        flash("Slot modification is not open")
+
+    elif today >= slot["booking_start"]:
         flash("Slots cannot be modified after booking starts")
 
     elif not (slot["slot_start"] <= today <= slot["slot_end"]):
         flash("Slot modification period is closed")
 
     elif action == "edit":
+
         slot_date = request.form["slot_date"]
         start_time = request.form["start_time"]
         end_time = request.form["end_time"]
@@ -868,20 +1183,63 @@ def update_examiner_slot(slot_id, action):
 
         if slot_date < today or start_time >= end_time or capacity <= 0:
             flash("Invalid slot details")
-        else:
-            db.execute("""
-                UPDATE slots
-                SET slot_date = ?, start_time = ?,
-                    end_time = ?, capacity = ?
-                WHERE id = ?
-            """, (slot_date, start_time, end_time,
-                  capacity, slot_id))
 
-            db.commit()
-            flash("Slot updated successfully")
+        else:
+            start = datetime.strptime(start_time, "%H:%M")
+            end = datetime.strptime(end_time, "%H:%M")
+
+            duration = (end - start).total_seconds() / 60
+
+            if duration != slot["duration"]:
+                flash("Slot duration must match examination duration")
+
+            else:
+                overlap = db.execute("""
+                    SELECT id
+                    FROM slots
+                    WHERE examiner_id = ?
+                      AND slot_date = ?
+                      AND id != ?
+                      AND status = 'Available'
+                      AND start_time < ?
+                      AND end_time > ?
+                    LIMIT 1
+                """, (
+                    session["user_id"],
+                    slot_date,
+                    slot_id,
+                    end_time,
+                    start_time
+                )).fetchone()
+
+                if overlap:
+                    flash("You already have a slot during this time")
+
+                else:
+                    db.execute("""
+                        UPDATE slots
+                        SET slot_date = ?,
+                            start_time = ?,
+                            end_time = ?,
+                            capacity = ?
+                        WHERE id = ?
+                    """, (
+                        slot_date,
+                        start_time,
+                        end_time,
+                        capacity,
+                        slot_id
+                    ))
+
+                    db.commit()
+                    flash("Slot updated successfully")
 
     elif action == "delete":
-        db.execute("DELETE FROM slots WHERE id = ?", (slot_id,))
+
+        db.execute(
+            "DELETE FROM slots WHERE id = ?",
+            (slot_id,)
+        )
         db.commit()
         flash("Slot deleted successfully")
 
@@ -944,8 +1302,7 @@ def examiner_students(exam_id):
     )
 
 
-@app.route("/examiner/bookings/<int:booking_id>/evaluate",
-           methods=["GET", "POST"])
+@app.route("/examiner/bookings/<int:booking_id>/evaluate", methods=["GET", "POST"])
 def evaluate_student(booking_id):
 
     if session.get("role") != "examiner":
@@ -957,7 +1314,7 @@ def evaluate_student(booking_id):
     booking = db.execute("""
         SELECT bookings.id, users.name AS student_name,
                exams.id AS exam_id, exams.name AS exam_name,
-               exams.max_marks
+               exams.max_marks, exams.results_published
         FROM bookings
         JOIN users ON bookings.student_id = users.id
         JOIN slots ON bookings.slot_id = slots.id
@@ -971,6 +1328,16 @@ def evaluate_student(booking_id):
         db.close()
         flash("Booking not found or access denied")
         return redirect(url_for("examiner_exams"))
+
+    
+    if booking["results_published"]:
+        db.close()
+        flash("Results are published. Evaluation is locked.")
+        return redirect(url_for(
+            "examiner_students",
+            exam_id=booking["exam_id"]
+        ))
+
 
     rubrics = db.execute("""
         SELECT * FROM rubrics
@@ -1058,6 +1425,55 @@ def student_dashboard():
     return render_template("student/dashboard.html")
 
 
+@app.route("/student/profile", methods=["GET", "POST"])
+def student_profile():
+
+    if session.get("role") != "student":
+        return redirect(url_for("login"))
+
+    db = get_db()
+    student_id = session["user_id"]
+
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        department = request.form.get("department", "").strip()
+
+        if not name:
+            flash("Name cannot be empty")
+
+        else:
+            db.execute("""
+                UPDATE users
+                SET name = ?, department = ?
+                WHERE id = ? AND role = 'student'
+            """, (name, department, student_id))
+
+            db.commit()
+            flash("Profile updated successfully")
+
+        db.close()
+        return redirect(url_for("student_profile"))
+
+    student = db.execute("""
+        SELECT id, name, email, department
+        FROM users
+        WHERE id = ? AND role = 'student'
+    """, (student_id,)).fetchone()
+
+    db.close()
+
+    if not student:
+        flash("Student profile not found")
+        return redirect(url_for("student_dashboard"))
+
+    return render_template(
+        "student/profile.html",
+        student=student
+    )
+
+
+
+
 @app.route("/student/exams")
 def student_exams():
 
@@ -1066,6 +1482,7 @@ def student_exams():
 
     db = get_db()
     today = date.today().isoformat()
+    search = request.args.get("search", "").strip()
 
     exams = db.execute("""
         SELECT exams.*, courses.name AS course_name
@@ -1073,16 +1490,29 @@ def student_exams():
         JOIN courses ON exams.course_id = courses.id
         WHERE exams.booking_start <= ?
           AND exams.booking_end >= ?
-          AND exams.status = 'Published'
+          AND exams.status = 'Booking Open'
+          AND (
+              exams.name LIKE ?
+              OR courses.name LIKE ?
+              OR exams.exam_type LIKE ?
+          )
         ORDER BY exams.name
-    """, (today, today)).fetchall()
+    """, (
+        today,
+        today,
+        "%" + search + "%",
+        "%" + search + "%",
+        "%" + search + "%"
+    )).fetchall()
 
     db.close()
 
     return render_template(
         "student/exams.html",
-        exams=exams
+        exams=exams,
+        search=search
     )
+
 
 
 @app.route("/student/exams/<int:exam_id>/slots")
@@ -1097,7 +1527,7 @@ def student_slots(exam_id):
     exam = db.execute("""
         SELECT * FROM exams
         WHERE id = ?
-          AND status IN ('Published', 'Booking Open')
+          AND exams.status = 'Booking Open'
           AND booking_start <= ?
           AND booking_end >= ?
     """, (exam_id, today, today)).fetchone()
@@ -1157,7 +1587,7 @@ def book_slot(slot_id):
         if not slot:
             flash("Slot not found")
 
-        elif slot["exam_status"] not in ("Published", "Booking Open"):
+        elif slot["exam_status"] != "Booking Open":
             flash("Examination is not open for booking")
 
         elif not (slot["booking_start"] <= today <= slot["booking_end"]):
@@ -1251,6 +1681,7 @@ def student_bookings():
     )
 
 
+
 @app.route("/student/bookings/<int:booking_id>/cancel",
            methods=["POST"])
 def cancel_booking(booking_id):
@@ -1284,7 +1715,7 @@ def cancel_booking(booking_id):
     elif booking["slot_date"] < today:
         flash("Cannot cancel a past examination slot")
 
-    elif booking["exam_status"] not in ("Published", "Booking Open"):
+    elif booking["exam_status"] != "Booking Open":
         flash("Cancellation is not available for this examination")
 
     else:
@@ -1300,6 +1731,91 @@ def cancel_booking(booking_id):
     db.close()
 
     return redirect(url_for("student_bookings"))
+
+
+
+@app.route("/student/results")
+def student_results():
+
+    if session.get("role") != "student":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    results = db.execute("""
+        SELECT
+            exams.name AS exam_name,
+            courses.name AS course_name,
+            exams.max_marks,
+            bookings.id AS booking_id,
+            COALESCE(SUM(evaluations.marks), 0) AS total_marks
+        FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        JOIN exams ON slots.exam_id = exams.id
+        JOIN courses ON exams.course_id = courses.id
+        LEFT JOIN evaluations
+            ON bookings.id = evaluations.booking_id
+        WHERE bookings.student_id = ?
+          AND bookings.status = 'Booked'
+          AND exams.results_published = 1
+        GROUP BY bookings.id
+        ORDER BY exams.name
+    """, (session["user_id"],)).fetchall()
+
+    db.close()
+
+    return render_template(
+        "student/results.html",
+        results=results
+    )
+
+
+
+@app.route("/student/results/<int:booking_id>")
+def student_result_details(booking_id):
+
+    if session.get("role") != "student":
+        return redirect(url_for("login"))
+
+    db = get_db()
+
+    booking = db.execute("""
+        SELECT exams.name AS exam_name
+        FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        JOIN exams ON slots.exam_id = exams.id
+        WHERE bookings.id = ?
+          AND bookings.student_id = ?
+          AND bookings.status = 'Booked'
+          AND exams.results_published = 1
+    """, (booking_id, session["user_id"])).fetchone()
+
+    if not booking:
+        db.close()
+        flash("Result not available")
+        return redirect(url_for("student_results"))
+
+    feedback = db.execute("""
+        SELECT rubrics.criterion,
+               rubrics.max_marks,
+               rubrics.weightage,
+               evaluations.marks,
+               evaluations.remarks
+        FROM evaluations
+        JOIN rubrics ON evaluations.rubric_id = rubrics.id
+        WHERE evaluations.booking_id = ?
+        ORDER BY rubrics.id
+    """, (booking_id,)).fetchall()
+
+    db.close()
+
+    return render_template(
+        "student/result_details.html",
+        booking=booking,
+        feedback=feedback
+    )
+
+
 
 
 if __name__ == "__main__":

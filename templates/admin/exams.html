@@ -85,7 +85,7 @@
 
 <div class="table-responsive">
 
-<table class="table table-bordered mt-3">
+<table class="table table-bordered mt-3 text-nowrap" style="min-width: max-content;">
     <thead>
         <tr>
             <th>Course</th>
@@ -131,42 +131,50 @@
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="number" name="duration"
+                       type="number"
+                       name="duration"
                        value="{{ exam.duration }}"
-                       min="1" class="form-control" required>
+                       min="1"
+                       class="form-control" required>
             </td>
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="number" name="max_marks"
+                       type="number"
+                       name="max_marks"
                        value="{{ exam.max_marks }}"
-                       min="1" class="form-control" required>
+                       min="1"
+                       class="form-control" required>
             </td>
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="date" name="slot_start"
+                       type="date"
+                       name="slot_start"
                        value="{{ exam.slot_start }}"
                        class="form-control" required>
             </td>
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="date" name="slot_end"
+                       type="date"
+                       name="slot_end"
                        value="{{ exam.slot_end }}"
                        class="form-control" required>
             </td>
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="date" name="booking_start"
+                       type="date"
+                       name="booking_start"
                        value="{{ exam.booking_start }}"
                        class="form-control" required>
             </td>
 
             <td>
                 <input form="edit{{ exam.id }}"
-                       type="date" name="booking_end"
+                       type="date"
+                       name="booking_end"
                        value="{{ exam.booking_end }}"
                        class="form-control" required>
             </td>
@@ -182,7 +190,8 @@
                                         id=exam.id,
                                         action='edit') }}">
 
-                    <button class="btn btn-success btn-sm mb-2">
+                    <button type="submit"
+                            class="btn btn-success btn-sm mb-2">
                         Save
                     </button>
                 </form>
@@ -193,7 +202,8 @@
                                         id=exam.id,
                                         action='delete') }}">
 
-                    <button class="btn btn-danger btn-sm mb-2">
+                    <button type="submit"
+                            class="btn btn-danger btn-sm mb-2">
                         Delete
                     </button>
                 </form>
@@ -212,22 +222,77 @@
                     Assign Examiners
                 </a>
 
-                <!-- Publish Examination -->
+                <!-- Examination Status Controls -->
+
                 {% if exam.status == 'Draft' %}
 
                 <form method="POST"
                       action="{{ url_for('publish_exam',
                                         exam_id=exam.id) }}">
 
+                    <input type="hidden"
+                           name="action"
+                           value="slots">
+
                     <button type="submit"
-                            class="btn btn-success btn-sm">
-                        Publish
+                            class="btn btn-primary btn-sm mb-2">
+                        Open Slot Creation
                     </button>
                 </form>
 
-                {% elif exam.status == 'Published' %}
+                {% elif exam.status == 'Slot Creation'
+                        or exam.status == 'Published' %}
 
-                <span>Published</span>
+                <form method="POST"
+                      action="{{ url_for('publish_exam',
+                                        exam_id=exam.id) }}">
+
+                    <input type="hidden"
+                           name="action"
+                           value="booking">
+
+                    <button type="submit"
+                            class="btn btn-success btn-sm mb-2">
+                        Open Booking
+                    </button>
+                </form>
+
+                {% elif exam.status == 'Booking Open' %}
+
+                <form method="POST"
+                      action="{{ url_for('publish_exam',
+                                        exam_id=exam.id) }}">
+
+                    <input type="hidden"
+                           name="action"
+                           value="close">
+
+                    <button type="submit"
+                            class="btn btn-warning btn-sm mb-2">
+                        Close Booking
+                    </button>
+                </form>
+
+                {% endif %}
+
+                <!-- Publish Results -->
+
+                {% if exam.status == 'Closed'
+                      and not exam.results_published %}
+
+                <form method="POST"
+                      action="{{ url_for('publish_results',
+                                        exam_id=exam.id) }}">
+
+                    <button type="submit"
+                            class="btn btn-success btn-sm mb-2">
+                        Publish Results
+                    </button>
+                </form>
+
+                {% elif exam.results_published %}
+
+                <span>Results Published</span>
 
                 {% endif %}
 

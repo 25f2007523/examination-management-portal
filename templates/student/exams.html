@@ -5,8 +5,23 @@
 
 <h2>Available Examinations</h2>
 
-<table class="table table-bordered">
+<form method="GET" class="mb-3">
+    <input type="text"
+           name="search"
+           placeholder="Search examinations"
+           value="{{ search }}">
 
+    <button type="submit" class="btn btn-primary btn-sm">
+        Search
+    </button>
+
+    <a href="{{ url_for('student_exams') }}"
+       class="btn btn-secondary btn-sm">
+        Clear
+    </a>
+</form>
+
+<table class="table table-bordered">
     <thead>
         <tr>
             <th>Course</th>
@@ -33,18 +48,16 @@
                     View Slots
                 </a>
             </td>
-
         </tr>
 
         {% else %}
         <tr>
             <td colspan="6">
-                No examinations available for booking.
+                No examinations found.
             </td>
         </tr>
         {% endfor %}
     </tbody>
-
 </table>
 
 <a href="{{ url_for('student_dashboard') }}"

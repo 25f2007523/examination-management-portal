@@ -10,7 +10,8 @@
     {{ exam.slot_start }} to {{ exam.slot_end }}
 </p>
 
-{% if exam.slot_start <= today < exam.booking_start
+{% if exam.status == 'Slot Creation'
+      and exam.slot_start <= today < exam.booking_start
       and today <= exam.slot_end %}
 
 <h4>Create Slot</h4>
@@ -93,8 +94,9 @@
             </td>
 
             <td>
-                {% if exam.slot_start <= today < exam.booking_start
-                      and today <= exam.slot_end %}
+                {% if exam.status == 'Slot Creation'
+                and exam.slot_start <= today < exam.booking_start
+                and today <= exam.slot_end %}
 
                 <form id="edit-{{ slot.id }}"
                       method="POST"
